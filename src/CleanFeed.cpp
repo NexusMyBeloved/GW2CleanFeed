@@ -283,7 +283,7 @@ bool CleanFeed::EnsureSwapChain(ID3D11Device* aDevice, const D3D11_TEXTURE2D_DES
 /// Per frame
 ///----------------------------------------------------------------------------------------------------
 
-void CleanFeed::OnPreRender(IDXGISwapChain* aGameSwapChain)
+void CleanFeed::Capture(IDXGISwapChain* aGameSwapChain)
 {
 	if (!Enabled || !aGameSwapChain) { return; }
 	if (RetryAfterTick && GetTickCount64() < RetryAfterTick) { return; }

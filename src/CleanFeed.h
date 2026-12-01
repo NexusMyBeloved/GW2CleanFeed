@@ -16,8 +16,8 @@ public:
 	void Init(HMODULE aModule, LogFn aLog);
 	void Shutdown();
 
-	// Called from Nexus's RT_PreRender callback, on the render thread.
-	void OnPreRender(IDXGISwapChain* aGameSwapChain);
+	// Copies the current back buffer to the feed. Called on the render thread.
+	void Capture(IDXGISwapChain* aGameSwapChain);
 
 	void SetEnabled(bool aEnabled) { Enabled = aEnabled; }
 	bool IsEnabled() const { return Enabled; }

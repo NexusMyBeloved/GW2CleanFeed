@@ -6,13 +6,15 @@ It opens a second window, **GW2 Clean Feed**, that shows the game image before a
 
 Works on **Linux (Steam/Proton, DXVK)** and **Windows**.
 
-> Status: early prototype (v0.1.1). Expect rough edges and please report what you see.
+> Status: early prototype (v0.2.0). Expect rough edges and please report what you see.
 
 ## How it works
 
-1. Nexus calls the addon every frame *before* it draws its own UI.
-2. The addon copies the game's back buffer into its own swap chain on the Clean Feed window.
-3. It presents that with `Present1`, which the usual overlay hooks (Nexus, the Linux DX11 overlay) don't touch, so no addon UI gets drawn onto it.
+1. The addon replaces the game swap chain's `Present` entry in its vtable. Every other overlay (Nexus, arcdps, axidps, the Linux DX11 overlay for Blish HUD) hooks the *code* of `Present`, which only runs after the vtable entry, so the addon always runs first, before any of them has drawn.
+2. At that point the back buffer holds only the game (including GW2's own UI). The addon copies it into its own swap chain on the Clean Feed window.
+3. It presents that with `Present1`, which those `Present` hooks don't touch, so nothing gets drawn onto the feed.
+
+If the hook can't be installed it falls back to copying in Nexus's pre-render step, which only hides what Nexus itself draws after that point.
 
 Cost: one GPU copy and one extra present per frame. The feed presents without vsync and skips a frame instead of stalling the game.
 
@@ -51,13 +53,14 @@ Use **Window Capture** on **GW2 Clean Feed** (capture method: Windows 10 / WGC).
 
 ## Known limits
 
-- Anything drawn into the game *before* Nexus's pre-render step will still show on the feed. Addons loaded through Nexus (including arcdps through the Nexus loader) should be hidden. Overlays injected separately (e.g. the Linux `external-dx11-overlay` for Blish HUD) depend on hook order: please test.
+- Anything that also hooks the swap chain's vtable (rare) and draws there would show on the feed. The log says so if the hook gets replaced.
+- The addon can't be unloaded while the game runs (hot-unloading is disabled), because it stays hooked into `Present`.
 - GW2's own UI is part of the game image and is shown.
 - No settings window yet.
 
 ## Testing checklist
 
-When testing a build, please send the **Nexus log** (`<Guild Wars 2>/addons/Nexus/Nexus.log`) and screenshots of the feed window and OBS preview.
+When testing a build, please send the **Nexus log** (look for the `[GW2 Clean Feed]` lines, especially `Present chain:`) (`<Guild Wars 2>/addons/Nexus/Nexus.log`) and screenshots of the feed window and OBS preview.
 
 - [ ] Feed window opens at game resolution
 - [ ] Nexus addons are hidden on the feed

@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.16)
 
 # Bump this for every release. The GitHub release tag must match (e.g. v0.1.0),
 # because Nexus compares the tag to the version inside the DLL.
-project(GW2CleanFeed VERSION 0.1.1 LANGUAGES CXX)
+project(GW2CleanFeed VERSION 0.2.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -15,6 +15,8 @@ add_library(GW2CleanFeed SHARED
 	src/main.cpp
 	src/CleanFeed.cpp
 	src/CleanFeed.h
+	src/PresentHook.cpp
+	src/PresentHook.h
 )
 
 target_include_directories(GW2CleanFeed PRIVATE include)

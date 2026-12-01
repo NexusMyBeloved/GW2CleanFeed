@@ -3,6 +3,7 @@
 
 #include "Nexus.h"
 #include "CleanFeed.h"
+#include "PresentHook.h"
 
 #ifndef CLEANFEED_VERSION_MAJOR
 #define CLEANFEED_VERSION_MAJOR 0
@@ -26,10 +27,42 @@ namespace
 		if (g_API && g_API->Log) { g_API->Log((ELogLevel)aLevel, kName, aMessage); }
 	}
 
+	bool g_TriedHook = false;
+
+	void OnGamePresent(IDXGISwapChain* aSwapChain)
+	{
+		g_Feed.Capture(aSwapChain);
+	}
+
+	// Nexus calls this every frame. It's only used to find the game's swap chain
+	// and install the Present hook; the copy itself happens in that hook, before
+	// Nexus, arcdps or any overlay has drawn anything. If the hook can't be
+	// installed, fall back to copying here (works only when Nexus is first).
 	void PreRender()
 	{
 		if (!g_API) { return; }
-		g_Feed.OnPreRender(static_cast<IDXGISwapChain*>(g_API->SwapChain));
+		IDXGISwapChain* swapChain = static_cast<IDXGISwapChain*>(g_API->SwapChain);
+		if (!swapChain) { return; }
+
+		if (!g_TriedHook)
+		{
+			g_TriedHook = true;
+			PresentHook::LogChain(swapChain);
+			if (!PresentHook::Install(swapChain, &OnGamePresent, &NexusLog))
+			{
+				NexusLog(LOGL_WARNING, "Falling back to copying in Nexus's pre-render step; addons drawn before Nexus will show on the feed.");
+			}
+		}
+
+		PresentHook::Check();
+		if (PresentHook::IsInstalled())
+		{
+			PresentHook::SetTarget(swapChain); // follows swap chain recreation
+		}
+		else
+		{
+			g_Feed.Capture(swapChain);
+		}
 	}
 
 	void OnToggle(const char* aIdentifier, bool aIsRelease)
@@ -57,6 +90,7 @@ namespace
 			g_API->GUI_Deregister(&PreRender);
 			g_API->InputBinds_Deregister(kKeybindToggle);
 		}
+		PresentHook::Uninstall();
 		g_Feed.Shutdown();
 		g_API = nullptr;
 	}
@@ -82,7 +116,7 @@ extern "C" __declspec(dllexport) AddonDefinition_t* GetAddonDef()
 	g_Def.Description = "Gives OBS a clean copy of the game with all addons hidden, in a separate \"GW2 Clean Feed\" window. Works on Windows and Linux (Proton).";
 	g_Def.Load        = &AddonLoad;
 	g_Def.Unload      = &AddonUnload;
-	g_Def.Flags       = AF_None;
+	g_Def.Flags       = AF_DisableHotloading; // unloading while hooked into Present would crash
 	g_Def.Provider    = UP_GitHub;
 	g_Def.UpdateLink  = "https://github.com/NexusMyBeloved/GW2CleanFeed";
 	return &g_Def;
