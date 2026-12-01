@@ -1,0 +1,6 @@
+build/
+out/
+*.pdb
+*.lib
+*.exp
+.vs/

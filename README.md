@@ -1,1 +1,83 @@
-# GW2CleanFeed
+# GW2 Clean Feed
+
+A [Nexus](https://raidcore.gg/Nexus) addon for Guild Wars 2 that gives OBS a clean copy of the game with **all addons hidden**.
+
+It opens a second window, **GW2 Clean Feed**, that shows the game image before any addon UI is drawn. You keep playing in the normal game window with all your addons; OBS captures the Clean Feed window instead, so your viewers never see them.
+
+Works on **Linux (Steam/Proton, DXVK)** and **Windows**.
+
+> Status: early prototype (v0.1.0). Expect rough edges and please report what you see.
+
+## How it works
+
+1. Nexus calls the addon every frame *before* it draws its own UI.
+2. The addon copies the game's back buffer into its own swap chain on the Clean Feed window.
+3. It presents that with `Present1`, which the usual overlay hooks (Nexus, the Linux DX11 overlay) don't touch, so no addon UI gets drawn onto it.
+
+Cost: one GPU copy and one extra present per frame. The feed presents without vsync and skips a frame instead of stalling the game.
+
+## Install
+
+1. Download `GW2CleanFeed.dll` from the [latest release](https://github.com/NexusMyBeloved/GW2CleanFeed/releases/latest).
+2. Put it in `<Guild Wars 2>/addons/`.
+3. Start the game (or load it from the Nexus library). A window called **GW2 Clean Feed** opens.
+
+Nexus checks this repo's releases for updates automatically.
+
+## OBS setup
+
+### Linux (X11)
+
+1. Add a **Window Capture (Xcomposite)** source.
+2. Pick the **GW2 Clean Feed** window.
+3. Remove or hide your old Display Capture / game window source.
+
+On a compositing X11 desktop (Cinnamon, KDE, etc.) the feed window can sit **behind** the game. Don't **minimise** it: minimised windows aren't captured.
+
+### Linux (Wayland)
+
+Use **Screen Capture (PipeWire)** and choose the **GW2 Clean Feed** window. Some compositors stop sending frames for hidden windows; if the feed freezes, keep it visible somewhere.
+
+### Windows
+
+Use **Window Capture** on **GW2 Clean Feed** (capture method: Windows 10 / WGC).
+
+## Controls
+
+| Action | How |
+| --- | --- |
+| Pause / resume the feed | Set a key for **KB_CLEANFEED_TOGGLE** in Nexus's keybinds (unbound by default) |
+| Close the feed window | It can't be closed by accident; it closes when the game or addon does |
+
+## Known limits
+
+- Anything drawn into the game *before* Nexus's pre-render step will still show on the feed. Addons loaded through Nexus (including arcdps through the Nexus loader) should be hidden. Overlays injected separately (e.g. the Linux `external-dx11-overlay` for Blish HUD) depend on hook order: please test.
+- GW2's own UI is part of the game image and is shown.
+- No settings window yet.
+
+## Testing checklist
+
+When testing a build, please send the **Nexus log** (`<Guild Wars 2>/addons/Nexus/Nexus.log`) and screenshots of the feed window and OBS preview.
+
+- [ ] Feed window opens at game resolution
+- [ ] Nexus addons are hidden on the feed
+- [ ] arcdps is hidden on the feed
+- [ ] Blish HUD (external-dx11-overlay) hidden on the feed?
+- [ ] OBS Window Capture shows the feed, including when the feed is behind the game
+- [ ] Feed survives changing resolution / window mode
+- [ ] FPS cost in a big WvW fight (with vs without the addon)
+
+## Building
+
+Requires CMake 3.16+ and either MSVC (Visual Studio 2022) or a MinGW-w64 toolchain.
+
+```sh
+cmake -S . -B build -A x64
+cmake --build build --config Release
+```
+
+GitHub Actions builds every push. Pushing a tag `vX.Y.Z` that matches the version in `CMakeLists.txt` publishes a release that Nexus picks up as an update.
+
+## Credits
+
+`include/Nexus.h` is from [RaidcoreGG/RCGG-lib-nexus-api](https://github.com/RaidcoreGG/RCGG-lib-nexus-api) (MIT, see `include/Nexus.LICENSE`).
