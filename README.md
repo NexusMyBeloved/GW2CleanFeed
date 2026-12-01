@@ -76,7 +76,7 @@ cmake -S . -B build -A x64
 cmake --build build --config Release
 ```
 
-GitHub Actions builds every push. Pushing a tag `vX.Y.Z` that matches the version in `CMakeLists.txt` publishes a release that Nexus picks up as an update.
+GitHub Actions builds every push. To release, raise the version in `CMakeLists.txt` and push to `main`: the workflow creates the `vX.Y.Z` tag and release with the DLL attached, and Nexus picks it up as an update. Publishing a release by hand with a matching tag also works.
 
 ## Credits
 

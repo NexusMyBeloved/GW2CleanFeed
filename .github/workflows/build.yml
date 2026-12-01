@@ -1,5 +1,10 @@
 name: Build
 
+# Every push builds the DLL.
+# A push to main that raises the version in CMakeLists.txt also publishes a
+# release tagged vX.Y.Z with the DLL attached, which Nexus picks up as an update.
+# Publishing a release by hand with a matching tag still works too.
+
 on:
   push:
     branches: [main]
@@ -15,6 +20,32 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # need tags to tell whether this version is already released
+
+      - name: Read version
+        id: version
+        shell: pwsh
+        run: |
+          $cmake = Get-Content CMakeLists.txt -Raw
+          if ($cmake -notmatch 'project\(GW2CleanFeed VERSION ([0-9.]+)') { throw "No version in CMakeLists.txt" }
+          $version = $Matches[1]
+          $tag = "v$version"
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+
+          $release = "false"
+          if ("${{ github.ref }}".StartsWith("refs/tags/v")) {
+            if ("${{ github.ref_name }}" -ne $tag) { throw "Tag ${{ github.ref_name }} does not match CMake version $version" }
+            $release = "true"
+          }
+          elseif ("${{ github.event_name }}" -eq "push" -and "${{ github.ref }}" -eq "refs/heads/main") {
+            git rev-parse -q --verify "refs/tags/$tag" *> $null
+            if ($LASTEXITCODE -ne 0) { $release = "true" }
+            $global:LASTEXITCODE = 0
+          }
+          "release=$release" >> $env:GITHUB_OUTPUT
+          Write-Host "Version $version, release: $release"
 
       - name: Configure
         run: cmake -S . -B build -A x64
@@ -22,24 +53,16 @@ jobs:
       - name: Build
         run: cmake --build build --config Release
 
-      - name: Check tag matches CMake version
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: pwsh
-        run: |
-          $cmake = Get-Content CMakeLists.txt -Raw
-          if ($cmake -notmatch 'project\(GW2CleanFeed VERSION ([0-9.]+)') { throw "No version in CMakeLists.txt" }
-          $version = $Matches[1]
-          $tag = "${{ github.ref_name }}".TrimStart('v')
-          if ($tag -ne $version) { throw "Tag v$tag does not match CMake version $version" }
-
       - uses: actions/upload-artifact@v4
         with:
           name: GW2CleanFeed
           path: build/Release/GW2CleanFeed.dll
 
       - name: Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: steps.version.outputs.release == 'true'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           files: build/Release/GW2CleanFeed.dll
           generate_release_notes: true
