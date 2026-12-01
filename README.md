@@ -6,7 +6,7 @@ It opens a second window, **GW2 Clean Feed**, that shows the game image before a
 
 Works on **Linux (Steam/Proton, DXVK)** and **Windows**.
 
-> Status: early prototype (v0.1.0). Expect rough edges and please report what you see.
+> Status: early prototype (v0.1.1). Expect rough edges and please report what you see.
 
 ## How it works
 
